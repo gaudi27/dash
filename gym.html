@@ -239,8 +239,9 @@ function wire(){$('exercises').querySelectorAll('[data-field]').forEach(x=>x.oni
 	(()=>{'use strict';
 	const $=id=>document.getElementById(id);
 	const style=document.createElement('style');
-	style.textContent='.share-week-button{width:100%;margin-top:11px}.share-week-text{min-height:230px;resize:vertical;text-align:left;font:12px/1.6 var(--mono)}.share-week-status{min-height:18px;margin-top:8px;color:var(--green);font:11px var(--mono)}';
+	style.textContent='.share-week-button{width:100%;margin-top:11px}.toast.error{border-color:#e36b65;color:#fff;background:#a83232}@media(max-width:500px){.btn.export{display:inline-flex;align-items:center;min-height:36px;padding:0 8px;font-size:12px}.top{align-items:center;gap:8px}.actions{gap:6px;flex-shrink:0}}';
 	document.head.appendChild(style);
+	let toastTimer=null;
 	function readJSON(key,fallback){try{const value=JSON.parse(localStorage.getItem(key));return value==null?fallback:value}catch(e){return fallback}}
 	function dateKey(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0')}
 	function totalsFor(entries){return(entries||[]).reduce((sum,entry)=>({calories:sum.calories+(Number(entry.calories)||0),protein:sum.protein+(Number(entry.protein)||0)}),{calories:0,protein:0})}
@@ -261,34 +262,15 @@ function wire(){$('exercises').querySelectorAll('[data-field]').forEach(x=>x.oni
 		const first=dates[0],last=dates[6],range=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(first)+'–'+new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(last);
 		return 'Weekly Progress · '+range+'\n'+lines.join('\n');
 	}
-	function createModal(){
-		const overlay=document.createElement('div');overlay.className='modalbg';overlay.id='weeklyShareModal';overlay.innerHTML='<section class="modal" role="dialog" aria-modal="true" aria-labelledby="weeklyShareTitle"><div class="head"><div><div class="kicker">Ready to share</div><h2 id="weeklyShareTitle">Last 7 days</h2></div><button class="icon" id="weeklyShareClose" aria-label="Close">×</button></div><textarea class="input share-week-text" id="weeklyShareText" readonly></textarea><div class="share-week-status" id="weeklyShareStatus" role="status"></div><div class="modal-actions"><button class="btn" id="weeklyShareDone">Close</button><button class="primary" id="weeklyShareCopy">Copy text</button></div></section>';
-		document.body.appendChild(overlay);
-		const close=()=>overlay.classList.remove('open');
-		$('weeklyShareClose').onclick=close;$('weeklyShareDone').onclick=close;
-		overlay.onclick=event=>{if(event.target===overlay)close()};
-		$('weeklyShareCopy').onclick=async()=>{
-			const text=$('weeklyShareText').value,status=$('weeklyShareStatus');
-			try{
-				if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(text);
-				else throw new Error('Clipboard API unavailable');
-				status.textContent='Copied. Paste it into a text message.';
-			}catch(error){
-				const input=$('weeklyShareText');input.focus();input.select();
-				try{if(!document.execCommand('copy'))throw error;status.textContent='Copied. Paste it into a text message.'}
-				catch(copyError){status.textContent='Copy unavailable. Select the text above and copy it manually.'}
-			}
-		};
-		document.addEventListener('keydown',event=>{if(event.key==='Escape')close()});
-		return overlay;
-	}
+	function notify(message,isError){const toast=$('toast');toast.textContent=message;toast.classList.toggle('error',!!isError);toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.classList.remove('show');toast.classList.remove('error')},1000)}
+	async function copyWeeklyText(){const text=makeWeeklyText();try{if(navigator.clipboard&&navigator.clipboard.writeText){try{await navigator.clipboard.writeText(text);notify('Weekly progress copied!',false);return}catch(error){}}const input=document.createElement('textarea');input.value=text;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();const copied=document.execCommand('copy');input.remove();if(!copied)throw new Error('Clipboard copy was rejected');notify('Weekly progress copied!',false)}catch(error){notify('Could not copy weekly progress.',true)}}
 	function addShareButton(){
 		const week=document.getElementById('week'),goal=document.getElementById('goal');
 		if(!week||!goal||$('shareWeekButton'))return;
 		const button=document.createElement('button');button.type='button';button.className='btn share-week-button';button.id='shareWeekButton';button.textContent='Share last 7 days';
-		button.onclick=()=>{$('weeklyShareText').value=makeWeeklyText();$('weeklyShareStatus').textContent='';$('weeklyShareModal').classList.add('open');$('weeklyShareText').focus()};
+		button.onclick=copyWeeklyText;
 		goal.insertAdjacentElement('afterend',button);
 	}
-	createModal();addShareButton();
+	addShareButton();
 	})();
 	</script></body></html>
