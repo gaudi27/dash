@@ -256,11 +256,12 @@ function wire(){$('exercises').querySelectorAll('[data-field]').forEach(x=>x.oni
 			const walkRecords=(Array.isArray(walks)?walks:[]).filter(walk=>walk&&walk.date===key),walkMs=walkRecords.reduce((sum,walk)=>sum+(Number(walk.durationMs)||0),0);
 			if(walkMs>0){const mins=Math.max(1,Math.round(walkMs/60000));activities.push(mins+'-minute walk')}
 			const activity=activities.length?activities.join(' and '):'Rest day',food=foodByDate[key];
-			const nutrition=food&&food.logged?'ate '+Math.round(food.calories).toLocaleString('en-US')+' cal, '+Math.round(food.protein)+' g protein':'nutrition not logged';
-			return weekday+', '+label+': '+activity+'; '+nutrition+'.';
+			const nutrition=food&&food.logged?Math.round(food.calories).toLocaleString('en-US')+' cal · '+Math.round(food.protein)+' g protein':'Nutrition not logged';
+			return weekday.toUpperCase()+', '+label.toUpperCase()+'\n'+activity+'\n'+nutrition;
 		});
 		const first=dates[0],last=dates[6],range=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(first)+'–'+new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(last);
-		return 'Weekly Progress · '+range+'\n'+lines.join('\n');
+		const nutritionDays=dates.map(date=>foodByDate[dateKey(date)]).filter(food=>food&&food.logged),average=nutritionDays.length?'Daily average ('+nutritionDays.length+' logged '+(nutritionDays.length===1?'day':'days')+'): '+Math.round(nutritionDays.reduce((sum,food)=>sum+food.calories,0)/nutritionDays.length).toLocaleString('en-US')+' cal · '+Math.round(nutritionDays.reduce((sum,food)=>sum+food.protein,0)/nutritionDays.length)+' g protein':'Daily average: no nutrition logged';
+		return 'WEEKLY PROGRESS\n'+range+'\n\n'+lines.join('\n\n')+'\n\n'+average;
 	}
 	function notify(message,isError){const toast=$('toast');toast.textContent=message;toast.classList.toggle('error',!!isError);toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.classList.remove('show');toast.classList.remove('error')},1000)}
 	async function copyWeeklyText(){const text=makeWeeklyText();try{if(navigator.clipboard&&navigator.clipboard.writeText){try{await navigator.clipboard.writeText(text);notify('Copied!',false);return}catch(error){}}const input=document.createElement('textarea');input.value=text;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();const copied=document.execCommand('copy');input.remove();if(!copied)throw new Error('Clipboard copy was rejected');notify('Copied!',false)}catch(error){notify('Could not copy text.',true)}}
