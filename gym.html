@@ -193,4 +193,42 @@ function wire(){$('exercises').querySelectorAll('[data-field]').forEach(x=>x.oni
 	if (exercises) new MutationObserver(decorate).observe(exercises, { childList: true, subtree: true });
 	decorate();
 }());
-</script></body></html>
+	</script>
+	<script>
+	(()=>{'use strict';
+	const WALK_KEY='forge_walks_v1',WALK_TIMER_KEY='forge_walk_timer_v1',VIEW_KEY='forge_active_tab_v1';
+	const $=id=>document.getElementById(id);
+	let view=localStorage.getItem(VIEW_KEY)||'workout',refreshQueued=false;
+	const style=document.createElement('style');
+	style.textContent='.walk-panel{padding:10px 0 16px}.walk-clock{margin:18px 0 22px;text-align:center;color:var(--ink);font:600 clamp(42px,12vw,64px)/1 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.05em}.walk-clock.running{color:var(--green)}.walk-hint{text-align:center;color:var(--muted);font-size:13px}.walk-actions{display:flex;gap:8px;max-width:440px;margin:0 auto}.walk-actions button{flex:1;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--panel2);cursor:pointer;font-weight:600}.walk-actions .walk-primary{border-color:var(--green2);color:#102016;background:var(--green)}.walk-actions button:disabled{opacity:.42;cursor:not-allowed}.walk-message{min-height:18px;margin-top:12px;text-align:center;color:var(--green);font:11px var(--mono)}.day.walk:not(.done) .dot{color:#102016;background:var(--blue);border-color:var(--blue)}.walk-history{color:var(--blue)!important}';
+	document.head.appendChild(style);
+	function readWalks(){try{const data=JSON.parse(localStorage.getItem(WALK_KEY)||'[]');return Array.isArray(data)?data:[]}catch(e){return []}}
+	function writeWalks(walks){localStorage.setItem(WALK_KEY,JSON.stringify(walks))}
+	function readTimer(){try{return JSON.parse(localStorage.getItem(WALK_TIMER_KEY)||'{"elapsedMs":0,"startedAt":null}')}catch(e){return {elapsedMs:0,startedAt:null}}}
+	function writeTimer(timer){localStorage.setItem(WALK_TIMER_KEY,JSON.stringify(timer))}
+	function elapsed(timer){return Math.max(0,(Number(timer.elapsedMs)||0)+(timer.startedAt?Date.now()-timer.startedAt:0))}
+	function format(ms){const secs=Math.floor(ms/1000),h=Math.floor(secs/3600),m=Math.floor(secs%3600/60),s=secs%60;return [h,m,s].map(x=>String(x).padStart(2,'0')).join(':')}
+	function localDate(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0')}
+	function ensureTab(){const tabs=$('tabs');if(!tabs)return;let button=tabs.querySelector('[data-walk-tab]');if(!button){button=document.createElement('button');button.type='button';button.className='tab';button.dataset.walkTab='true';button.innerHTML='<small>ACTIVITY</small><b>Walk</b>';tabs.appendChild(button)}const activeDay=tabs.querySelector('.tab.active[data-day]'),savedDay=localStorage.getItem(VIEW_KEY+'_day')||(activeDay&&activeDay.dataset.day)||'a';tabs.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',view==='walk'?tab===button:tab.dataset.day===savedDay))}
+	function showWalk(){
+	 view='walk';localStorage.setItem(VIEW_KEY,view);ensureTab();
+	 $('title').textContent='Walk';$('focus').textContent='Track your walk and log the time when you are done.';$('status').textContent='ACTIVITY';$('progressPercent').textContent='';
+	 const foot=document.querySelector('.foot');if(foot)foot.style.display='none';
+	 $('exercises').innerHTML='<section class="walk-panel" aria-label="Walk stopwatch"><div class="kicker" style="text-align:center">Walk duration</div><div class="walk-clock" id="walkClock" role="timer" aria-live="off">00:00:00</div><div class="walk-hint" id="walkHint">Start the stopwatch when you head out.</div><div class="walk-actions"><button type="button" id="walkToggle" class="walk-primary">Start walk</button><button type="button" id="walkReset">Reset</button><button type="button" id="walkLog" class="walk-primary" disabled>Log walk</button></div><div class="walk-message" id="walkMessage" role="status"></div></section>';
+	 $('walkToggle').onclick=toggleWalk;$('walkReset').onclick=resetWalk;$('walkLog').onclick=logWalk;updateWalkUI();refreshOverview();
+	}
+	function updateWalkUI(){if(view!=='walk'||!$('walkClock'))return;const timer=readTimer(),ms=elapsed(timer);$('walkClock').textContent=format(ms);$('walkClock').classList.toggle('running',!!timer.startedAt);$('walkToggle').textContent=timer.startedAt?'Pause':'Start walk';$('walkHint').textContent=timer.startedAt?'Enjoy your walk. The stopwatch keeps running in the background.':ms?'Paused — resume when you are ready.':'Start the stopwatch when you head out.';$('walkLog').disabled=ms<1000}
+	function toggleWalk(){const timer=readTimer();if(timer.startedAt){timer.elapsedMs=elapsed(timer);timer.startedAt=null}else timer.startedAt=Date.now();writeTimer(timer);updateWalkUI()}
+	function resetWalk(){writeTimer({elapsedMs:0,startedAt:null});$('walkMessage').textContent='Stopwatch reset.';updateWalkUI()}
+	function logWalk(){const timer=readTimer(),durationMs=elapsed(timer);if(durationMs<1000)return;const walks=readWalks();walks.push({date:localDate(new Date()),durationMs:Math.floor(durationMs),loggedAt:Date.now()});try{writeWalks(walks);writeTimer({elapsedMs:0,startedAt:null})}catch(e){$('walkMessage').textContent='Could not save walk. Please try again.';return}$('walkMessage').textContent='Walk logged · '+format(durationMs);updateWalkUI();refreshOverview()}
+	function refreshOverview(){refreshWeek();refreshHistory()}
+	function refreshWeek(){const week=$('week');if(!week)return;const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);const dates=Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return localDate(x)}),walkDates=new Set(readWalks().map(w=>w.date));week.querySelectorAll('.day').forEach((el,i)=>{const walk=walkDates.has(dates[i]),dot=el.querySelector('.dot');el.classList.toggle('walk',walk);if(dot){const text=el.classList.contains('done')?'✓':walk?'↗':'';if(dot.textContent!==text)dot.textContent=text}})}
+	function refreshHistory(){const el=$('history');if(!el)return;let workout={};try{workout=JSON.parse(localStorage.getItem('forge_training_v3')||'{}')}catch(e){}const rows=[];Object.entries(workout.sessions||{}).forEach(([date,s])=>{if(s&&s.done)rows.push({date:date,sort:date+'-1',label:(['a','b','c'].includes(s.routine)?'Day '+(['a','b','c'].indexOf(s.routine)+1):'Workout'),kind:'workout'})});readWalks().forEach(w=>rows.push({date:w.date,sort:w.date+'-'+String(w.loggedAt||0).padStart(16,'0'),label:'Walk · '+format(w.durationMs),kind:'walk'}));rows.sort((a,b)=>b.sort.localeCompare(a.sort));const html=rows.slice(0,5).map(row=>'<div><b>'+row.date+'</b><span'+(row.kind==='walk'?' class="walk-history"':'')+'>'+row.label+'</span></div>').join('')||'<div class="empty">Finish a session or log a walk and it will appear here.</div>';if(el.innerHTML!==html)el.innerHTML=html;const count=$('sessions');if(count)count.textContent=String(Object.values(workout.sessions||{}).filter(s=>s&&s.done).length+readWalks().length)}
+	document.addEventListener('click',event=>{const target=event.target.closest('#tabs [data-walk-tab],#tabs [data-day]');if(!target)return;if(target.hasAttribute('data-walk-tab')){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();showWalk();return}view='workout';localStorage.setItem(VIEW_KEY,view);localStorage.setItem(VIEW_KEY+'_day',target.dataset.day);const foot=document.querySelector('.foot');if(foot)foot.style.display='';setTimeout(()=>{ensureTab();refreshOverview()},0)},true);
+	const observer=new MutationObserver(()=>{ensureTab();if(!refreshQueued){refreshQueued=true;setTimeout(()=>{refreshQueued=false;refreshOverview()},0)}});
+	observer.observe($('tabs'),{childList:true});
+	observer.observe($('week'),{childList:true});
+	observer.observe($('history'),{childList:true});
+	ensureTab();refreshOverview();if(view==='walk')showWalk();setInterval(()=>{if(view==='walk')updateWalkUI()},250);
+	})();
+	</script></body></html>
