@@ -255,12 +255,11 @@ function wire(){$('exercises').querySelectorAll('[data-field]').forEach(x=>x.oni
 			if(session&&session.done){const dayIndex=['a','b','c'].indexOf(session.routine);activities.push(dayIndex>=0?'Day '+(dayIndex+1)+' lift':'Workout')}
 			const walkRecords=(Array.isArray(walks)?walks:[]).filter(walk=>walk&&walk.date===key),walkMs=walkRecords.reduce((sum,walk)=>sum+(Number(walk.durationMs)||0),0);
 			if(walkMs>0){const mins=Math.max(1,Math.round(walkMs/60000));activities.push(mins+'-minute walk')}
-			const activity=activities.length?activities.join(' and '):'Rest day',food=foodByDate[key];
-			const nutrition=food&&food.logged?Math.round(food.calories).toLocaleString('en-US')+' cal · '+Math.round(food.protein)+' g protein':'Nutrition not logged';
-			return weekday.toUpperCase()+', '+label.toUpperCase()+'\n'+activity+'\n'+nutrition;
+			const activity=activities.length?activities.join(' and '):'Rest day';
+			return weekday.toUpperCase()+', '+label.toUpperCase()+'\n'+activity;
 		});
 		const first=dates[0],last=dates[6],range=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(first)+'–'+new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(last);
-		const nutritionDays=dates.map(date=>foodByDate[dateKey(date)]).filter(food=>food&&food.logged),average=nutritionDays.length?'Daily average ('+nutritionDays.length+' logged '+(nutritionDays.length===1?'day':'days')+'): '+Math.round(nutritionDays.reduce((sum,food)=>sum+food.calories,0)/nutritionDays.length).toLocaleString('en-US')+' cal · '+Math.round(nutritionDays.reduce((sum,food)=>sum+food.protein,0)/nutritionDays.length)+' g protein':'Daily average: no nutrition logged';
+		const nutritionDays=dates.map(date=>foodByDate[dateKey(date)]).filter(food=>food&&food.logged),average=nutritionDays.length?'Weekly average ('+nutritionDays.length+' logged '+(nutritionDays.length===1?'day':'days')+'): '+Math.round(nutritionDays.reduce((sum,food)=>sum+food.calories,0)/nutritionDays.length).toLocaleString('en-US')+' cal/day · '+Math.round(nutritionDays.reduce((sum,food)=>sum+food.protein,0)/nutritionDays.length)+' g protein/day':'Weekly average: no nutrition logged';
 		return 'WEEKLY PROGRESS\n'+range+'\n\n'+lines.join('\n\n')+'\n\n'+average;
 	}
 	function notify(message,isError){const toast=$('toast');toast.textContent=message;toast.classList.toggle('error',!!isError);toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.classList.remove('show');toast.classList.remove('error')},1000)}
